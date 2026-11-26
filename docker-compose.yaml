@@ -1,0 +1,67 @@
+services:
+  namenode:
+    image: apache/hadoop:3.5.0
+    hostname: namenode
+    container_name: hadoop_namenode
+    command: ["hdfs", "namenode"]
+    ports:
+      - "9870:9870"
+    env_file:
+      - ./config
+    environment:
+      ENSURE_NAMENODE_DIR: "/tmp/hadoop-root/dfs/name"
+    volumes:
+      - ./data/donnees:/donnees
+
+  datanode:
+    image: apache/hadoop:3.5.0
+    hostname: datanode
+    container_name: hadoop_datanode
+    command: ["hdfs", "datanode"]
+    ports:
+      - "9864:9864"
+    env_file:
+      - ./config
+    depends_on:
+      - namenode
+
+  airflow:
+    image: apache/airflow:2.8.1-python3.10
+    hostname: airflow
+    container_name: airflow_pipeline
+    user: "50000:0"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        airflow db migrate && \
+        airflow users create \
+          --username admin \
+          --firstname Ali \
+          --lastname Bouyakhsass \
+          --role Admin \
+          --email ali.bouyakhsass@student.ma \
+          --password admin || true
+        exec airflow standalone
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__EXECUTOR: "SequentialExecutor"
+      AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: "60"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+      AIRFLOW__WEBSERVER__RBAC: "true"
+      AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "5"
+      AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "10"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: "admin"
+      _AIRFLOW_WWW_USER_PASSWORD: "admin"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - ./data:/opt/airflow/data
+      - ./logs:/opt/airflow/logs
+    depends_on:
+      - namenode
+      - datanode
+
