@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Projet : Automatisation et Ingestion de Commandes avec Airflow et HDFS (Ali Bouyakhsass)</title>
+<style>
+@page { margin: 14mm 12mm; }
+body {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 0 12px;
+    background: #fff;
+    color: #24292f;
+    font-family: 'DejaVu Sans', sans-serif;
+    line-height: 1.5;
+    font-size: 14px;
+}
+h1 {
+    font-size: 24px;
+    margin: 0 0 6px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e1e4e8;
+}
+h2 {
+    font-size: 19px;
+    margin: 18px 0 6px 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #e1e4e8;
+    page-break-after: avoid;
+}
+h3 {
+    font-size: 15px;
+    margin: 12px 0 6px 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #e1e4e8;
+    page-break-after: avoid;
+}
+p {
+    margin: 6px 0;
+}
+img {
+    max-width: 100%;
+    width: 100%;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    display: block;
+    margin: 8px 0 12px 0;
+    page-break-inside: avoid;
+}
+code {
+    background: #f2f3f5;
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: 12.5px;
+    font-family: 'DejaVu Sans Mono', 'Fira Code', 'Courier New', monospace;
+}
+hr {
+    border: none;
+    border-top: 1px solid #e1e4e8;
+    margin: 16px 0;
+}
+.meta-info {
+    margin: 10px 0 16px 0;
+    line-height: 1.6;
+}
+</style>
+</head>
+<body>
+
+<h1>Projet : Automatisation et Ingestion de Commandes avec Airflow et HDFS</h1>
+
+<div class="meta-info">
+    <p><strong>Filière :</strong> Intelligence Artificielle, Option Big Data</p>
+    <p><strong>Réalisé par :</strong> Ali Bouyakhsass</p>
+    <p><strong>Date :</strong> 27/11/2026</p>
+    <p><strong>Environnement :</strong> Linux, Docker, Apache Airflow 2.8.1, Apache Hadoop 3.5.0 (HDFS), SQLite</p>
+    <p><strong>Dossier de travail :</strong> <code>projet_airflow_commandes_hdfs</code></p>
+</div>
+
+<p>Ce projet met en place une chaîne d'ingestion automatisée : un script Python simule et ajoute des commandes clients toutes les 2 minutes, un DAG Apache Airflow orchestre le relancement toutes les 5 minutes pour transférer les lots vers le système de fichiers distribué Hadoop HDFS, et la vérification confirme le stockage des données sur HDFS.</p>
+
+<hr>
+
+<h2>Étape 1 : Architecture du cluster et démarrage des services Docker</h2>
+<p>Le cluster s'appuie sur trois conteneurs orchestrés par Docker Compose : un NameNode Hadoop pour la gestion du système de fichiers HDFS et son interface WebHDFS, un DataNode pour le stockage physique des blocs, et un service Apache Airflow autonome intégrant le planificateur, l'interface web et une base SQLite locale.</p>
+
+<img src="screenshots/cmds/cmd_01.png" alt="cmd_01">
+<img src="screenshots/cmds/cmd_02.png" alt="cmd_02">
+
+<hr>
+
+<h2>Étape 2 : Développement du script de génération de commandes (intervalle 2 min)</h2>
+<p>Le script Python <code>generateur_commandes.py</code> simule des commandes commerciales réalistes (référence unique, client, produit, quantité, montant total, ville, mode de paiement, statut de commande). Il consigne chaque lot dans la table SQLite <code>commandes</code> avec le statut initial <code>EN_ATTENTE</code> et génère un fichier de staging CSV horodaté.</p>
+
+<img src="screenshots/cmds/cmd_03.png" alt="cmd_03">
+<img src="screenshots/cmds/cmd_04.png" alt="cmd_04">
+
+<hr>
+
+<h2>Étape 3 : Ordonnancement Airflow (DAG générateur 2 min)</h2>
+<p>Le premier DAG <code>dag_01_generateur_commandes</code> est configuré avec l'expression cron <code>*/2 * * * *</code> afin d'ajouter automatiquement de nouvelles commandes toutes les 2 minutes. L'interface Web d'Airflow permet de suivre l'inventaire des DAGs et l'historique des exécutions.</p>
+
+<img src="screenshots/cmds/cmd_05.png" alt="cmd_05">
+<img src="screenshots/ui/ui_airflow_home.png" alt="ui_airflow_home">
+<img src="screenshots/ui/ui_airflow_dag01_graph.png" alt="ui_airflow_dag01_graph">
+<img src="screenshots/ui/ui_airflow_dag01_grid.png" alt="ui_airflow_dag01_grid">
+<img src="screenshots/cmds/cmd_06.png" alt="cmd_06">
+
+<hr>
+
+<h2>Étape 4 : Pipeline de transfert et relancement vers HDFS (intervalle 5 min)</h2>
+<p>Le second DAG <code>dag_02_ingestion_hdfs</code> est programmé avec l'expression cron <code>*/5 * * * *</code> pour relancer le traitement toutes les 5 minutes. Il enchaîne cinq tâches modulaires : vérification des commandes en attente, préparation du fichier batch CSV consolidé, transfert vers HDFS via WebHDFS, bascule des statuts SQLite à <code>TRANSFERE_HDFS</code>, et vérification de la présence du fichier sur le cluster Hadoop.</p>
+
+<img src="screenshots/ui/ui_airflow_dag02_graph.png" alt="ui_airflow_dag02_graph">
+<img src="screenshots/ui/ui_airflow_dag02_grid.png" alt="ui_airflow_dag02_grid">
+<img src="screenshots/cmds/cmd_07.png" alt="cmd_07">
+
+<hr>
+
+<h2>Étape 5 : Vérification et conformité des données dans Hadoop HDFS</h2>
+<p>La phase finale valide le stockage HDFS demandé par l'enseignant. On vérifie l'arborescence <code>/user/hadoop/commandes</code> sur le NameNode, la structure des fichiers CSV stockés, la mise à jour des commandes dans la base SQLite, ainsi que les métriques d'espace et l'interface Web NameNode sur le port 9870.</p>
+
+<img src="screenshots/cmds/cmd_08.png" alt="cmd_08">
+<img src="screenshots/cmds/cmd_09.png" alt="cmd_09">
+<img src="screenshots/cmds/cmd_10.png" alt="cmd_10">
+<img src="screenshots/cmds/cmd_11.png" alt="cmd_11">
+<img src="screenshots/ui/ui_hdfs_overview.png" alt="ui_hdfs_overview">
+<img src="screenshots/ui/ui_hdfs_explorer.png" alt="ui_hdfs_explorer">
+
+</body>
+</html>
